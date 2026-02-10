@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Bridgegram — Вход</title>
+
+    <!-- Мобильный viewport -->
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f8;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+        }
+
+        /* Экран телефона */
+        .app {
+            width: 100%;
+            max-width: 420px;
+            height: 100vh;
+            background: white;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+        }
+
+        h2 {
+            text-align: center;
+            margin: 40px 0 30px;
+            color: #2f80ed;
+        }
+
+        input, button {
+            width: 100%;
+            padding: 12px;
+            margin-top: 12px;
+            font-size: 16px;
+        }
+
+        input {
+            border-radius: 8px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            background: #2f80ed;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #256bd1;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .spacer {
+            flex: 1;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app">
+
+    <h2>Bridgegram</h2>
+
+    <input id="phone" placeholder="+7XXXXXXXXXX">
+    <button onclick="sendCode()">Получить код</button>
+
+    <div id="codeBlock" class="hidden">
+        <input id="code" placeholder="Код из SMS">
+        <button onclick="verifyCode()">Войти</button>
+    </div>
+
+    <div class="spacer"></div>
+
+</div>
+
+<script>
+async function sendCode() {
+    const phone = document.getElementById("phone").value.trim();
+
+    if (!phone) {
+        alert("Введите номер телефона");
+        return;
+    }
+
+    const response = await fetch("/send-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone })
+    });
+
+    if (response.ok) {
+        document.getElementById("codeBlock").classList.remove("hidden");
+        alert("Код отправлен (смотри консоль сервера)");
+    } else {
+        alert("Ошибка номера");
+    }
+}
+
+async function verifyCode() {
+    const phone = document.getElementById("phone").value.trim();
+    const code = document.getElementById("code").value.trim();
+
+    if (!code) {
+        alert("Введите код");
+        return;
+    }
+
+    const response = await fetch("/verify-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone, code })
+    });
+
+    if (response.ok) {
+        window.location.href = "/chats/" + encodeURIComponent(phone);
+    } else {
+        const err = await response.json();
+        alert("Неверный код: " + (err.detail || "неизвестная ошибка"));
+    }
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Bridgegram — Чаты</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f4f6f8;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    overflow-x: hidden;
+}
+
+/* Контейнер как экран телефона */
+.app {
+    width: 100%;
+    max-width: 420px;
+    height: 100vh;
+    background: white;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+}
+
+/* Header */
+.header {
+    background: #2f80ed;
+    color: white;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    flex-shrink: 0;
+}
+
+.menu-btn {
+    background: none;
+    border: none;
+    color: white;
+    font-size: 24px;
+    cursor: pointer;
+}
+
+.title {
+    flex: 1;
+    text-align: center;
+    font-size: 18px;
+    font-weight: bold;
+    margin-left: -24px; /* компенсируем кнопку */
+}
+
+/* Панель настроек */
+.settings-panel {
+    position: fixed;
+    top: 0;
+    left: -260px;
+    width: 260px;
+    height: 100%;
+    background: white;
+    box-shadow: 2px 0 10px rgba(0,0,0,0.2);
+    z-index: 1000;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    transition: left 0.3s ease;
+}
+
+.settings-panel.open {
+    left: 0;
+}
+
+.settings-panel h2 {
+    margin-bottom: 20px;
+}
+
+.settings-panel button {
+    padding: 10px;
+    margin-top: 10px;
+    border-radius: 6px;
+    border: none;
+    background: #2f80ed;
+    color: white;
+    cursor: pointer;
+}
+
+.settings-panel button:hover {
+    background: #256bd1;
+}
+
+/* Затемнение фона при открытии панели */
+.overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.4);
+    z-index: 900;
+    display: none;
+}
+
+.overlay.show {
+    display: block;
+}
+
+/* Контент */
+.container {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+}
+
+.create-chat {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+    align-items: center;
+}
+
+.create-chat input {
+    flex: 1;
+    padding: 10px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+    font-size: 14px;
+}
+
+.create-chat button {
+    padding: 10px 14px;
+    border-radius: 6px;
+    border: none;
+    background: #2f80ed;
+    color: white;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.create-chat button:hover {
+    background: #256bd1;
+}
+
+#searchResult {
+    font-size: 12px;
+    margin-top: 4px;
+    height: 16px;
+}
+
+.chat {
+    padding: 14px;
+    border-bottom: 1px solid #eee;
+    cursor: pointer;
+}
+
+.chat:hover {
+    background: #f0f4ff;
+}
+
+.chat-name {
+    font-weight: bold;
+}
+
+.empty {
+    text-align: center;
+    color: #888;
+    padding: 20px;
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+    <!-- Header -->
+    <div class="header">
+        <button class="menu-btn" onclick="toggleSettings()">☰</button>
+        <div class="title">Bridgegram</div>
+    </div>
+
+    <!-- Контейнер чатов -->
+    <div class="container">
+
+        <div class="create-chat">
+            <input id="newUserPhone" placeholder="Телефон +7XXXXXXXXXX">
+            <button onclick="createChat()">Создать</button>
+        </div>
+        <div id="searchResult"></div>
+
+        {% if chats %}
+            {% for chat in chats %}
+                <div class="chat" onclick="openChat({{ chat.id }})">
+                    <div class="chat-name">{{ chat.name }}</div>
+                </div>
+            {% endfor %}
+        {% else %}
+            <div class="empty">У вас пока нет чатов</div>
+        {% endif %}
+
+    </div>
+</div>
+
+<!-- Панель настроек -->
+<div class="settings-panel" id="settingsPanel">
+    <h2>Настройки</h2>
+    <button onclick="goToProfile()">Профиль</button>
+    <button onclick="closeSettings()">Закрыть</button>
+</div>
+
+<!-- Затемнение -->
+<div class="overlay" id="overlay" onclick="closeSettings()"></div>
+
+<script>
+/* ---------- Поиск пользователя ---------- */
+async function checkUserExists() {
+    const input = document.getElementById("newUserPhone");
+    const result = document.getElementById("searchResult");
+    if (!input || !result) return;
+
+    let phone = input.value.trim();
+    if (!phone) {
+        result.innerText = "";
+        return;
+    }
+    if (!phone.startsWith("+")) phone = "+" + phone;
+
+    try {
+        const response = await fetch("/search-user?phone=" + encodeURIComponent(phone));
+        const data = await response.json();
+        if (data.phone) {
+            result.style.color = "green";
+            result.innerText = "Пользователь найден ✅";
+        } else {
+            result.style.color = "red";
+            result.innerText = "Пользователь не найден ❌";
+        }
+    } catch {
+        result.style.color = "red";
+        result.innerText = "Ошибка соединения";
+    }
+}
+
+/* ---------- Создание чата ---------- */
+async function createChat() {
+    const input = document.getElementById("newUserPhone");
+    if (!input) return;
+
+    let otherPhone = input.value.trim();
+    if (!otherPhone) {
+        alert("Введите номер");
+        return;
+    }
+    if (!otherPhone.startsWith("+")) otherPhone = "+" + otherPhone;
+
+    const phone = "{{ phone }}";
+
+    try {
+        const response = await fetch("/create-chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ phone1: phone, phone2: otherPhone })
+        });
+
+        if (response.ok) {
+            const data = await response.json();
+            alert(data.message || "Чат создан");
+            location.reload();
+        } else {
+            const err = await response.json();
+            alert("Ошибка: " + (err.detail || "неизвестная ошибка"));
+        }
+    } catch {
+        alert("Ошибка сети");
+    }
+}
+
+/* ---------- Открытие чата ---------- */
+function openChat(chatId) {
+    const phone = "{{ phone }}";
+    window.location.href = `/chat/${chatId}?phone=${encodeURIComponent(phone)}`;
+}
+
+/* ---------- Панель настроек ---------- */
+function toggleSettings() {
+    const panel = document.getElementById("settingsPanel");
+    const overlay = document.getElementById("overlay");
+    panel.classList.toggle("open");
+    overlay.classList.toggle("show");
+}
+
+function closeSettings() {
+    document.getElementById("settingsPanel").classList.remove("open");
+    document.getElementById("overlay").classList.remove("show");
+}
+
+function goToProfile() {
+    const phone = "{{ phone }}";
+    window.location.href = "/settings?phone=" + encodeURIComponent(phone);
+}
+
+/* ---------- Слушатель ---------- */
+const phoneInput = document.getElementById("newUserPhone");
+if (phoneInput) {
+    phoneInput.addEventListener("input", checkUserExists);
+}
+</script>
+
+</body>
+</html>
